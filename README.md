@@ -19,6 +19,18 @@
 
 金额一律以「分」为单位的 `Int64` 存储，避免浮点误差；所有汇总逻辑在 `LedgerMath` 里是纯函数，有单元测试覆盖。
 
+## 截图
+
+截图由 CI 在 iPhone 17 模拟器里真实启动 App 后拍摄，随每次构建发布。
+
+| 明细 | 统计 | 预算 |
+| --- | --- | --- |
+| ![明细](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/01-records.png) | ![统计](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/02-stats.png) | ![预算](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/03-budget.png) |
+
+| 记一笔 | 设置 | 深色模式 |
+| --- | --- | --- |
+| ![记一笔](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/05-add.png) | ![设置](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/04-settings.png) | ![深色](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/06-dark.png) |
+
 ## 安装（免开发者账号）
 
 CI 产出的是**未签名 IPA**，需要自己签一次名：
