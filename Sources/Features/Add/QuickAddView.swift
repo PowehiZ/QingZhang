@@ -40,7 +40,12 @@ struct QuickAddView: View {
     }
 
     private var canSubmit: Bool {
-        (Money.parse(amountText) ?? 0) > 0 && accountID != nil
+        guard (Money.parse(amountText) ?? 0) > 0, accountID != nil else { return false }
+        if kind == .transfer {
+            guard let targetAccountID else { return false }
+            return targetAccountID != accountID
+        }
+        return true
     }
 
     var body: some View {
@@ -52,7 +57,7 @@ struct QuickAddView: View {
                     kindPicker
 
                     ScrollView {
-                        VStack(spacing: 16) {
+                        VStack(spacing: 14) {
                             amountPanel
                             metaPanel
                             if kind == .transfer {
@@ -145,16 +150,16 @@ struct QuickAddView: View {
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel(text: "分类")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 10) {
                 ForEach(categories) { category in
                     Button {
                         categoryID = category.id
                     } label: {
                         let selected = categoryID == category.id
-                        VStack(spacing: 5) {
+                        VStack(spacing: 4) {
                             Text(category.emoji)
-                                .font(.system(size: 19))
-                                .frame(width: 46, height: 46)
+                                .font(.system(size: 17))
+                                .frame(width: 42, height: 42)
                                 .background(
                                     Circle()
                                         .fill(
@@ -177,7 +182,7 @@ struct QuickAddView: View {
                                     y: 4
                                 )
                             Text(category.name)
-                                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                .font(.system(size: 10, weight: selected ? .semibold : .regular))
                                 .foregroundStyle(selected ? .primary : .secondary)
                         }
                         .frame(maxWidth: .infinity)

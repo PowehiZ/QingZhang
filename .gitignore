@@ -1,4 +1,5 @@
 build/
+dist/
 screens/
 DerivedData/
 *.xcodeproj/
