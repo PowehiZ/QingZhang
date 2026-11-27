@@ -1,0 +1,81 @@
+# 轻账 · QingZhang
+
+一个只给自己用的 iOS 记账 App：**纯本地、零账号、零网络请求**，按 iOS 26/27 的液态玻璃质感设计。
+
+- 最低系统：iOS 26.0（iPhone）
+- 构建 SDK：iOS 27.1 / Xcode 27.1（GitHub Actions `xcode-27`）
+- 包名：`com.powehiz.qingzhang`
+
+## 功能
+
+| 模块 | 内容 |
+| --- | --- |
+| 明细 | 按月浏览、按天分组、搜索金额/备注/分类/账户、左滑删除、点击编辑 |
+| 记一笔 | 自带数字键盘、支出/收入/转账、分类九宫格、账户、日期时间、备注 |
+| 统计 | 本月收支总览、每日柱状趋势、分类环形占比与排行 |
+| 预算 | 每月总预算 + 分类预算，环形进度、超支标红 |
+| 设置 | 账本名、分类管理、账户管理、面容 ID 锁、CSV 导出、JSON 备份/恢复、清空流水 |
+| 关于 | 版本指纹（版本 · build · commit run），对应 CI 构建记录 |
+
+金额一律以「分」为单位的 `Int64` 存储，避免浮点误差；所有汇总逻辑在 `LedgerMath` 里是纯函数，有单元测试覆盖。
+
+## 安装（免开发者账号）
+
+CI 产出的是**未签名 IPA**，需要自己签一次名：
+
+1. Windows 上用 [Sideloadly](https://sideloadly.io/)，或 iPhone 上用 AltStore / SideStore；
+2. 登录任意免费 Apple ID，Sideloadly 会自动重签并安装；
+3. 免费证书 **7 天**过期，到期用同一个 IPA 重新装一次即可，数据不丢（数据存在 App 沙盒里，重签会覆盖安装）。
+
+下载地址（公开直链，不需要登录）：
+
+```
+https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/QingZhang.ipa
+```
+
+> TrollStore 不支持 iOS 27；想一年一签需要 $99 开发者证书。
+
+## 构建
+
+不需要 Mac：推到 `ledger` 分支，GitHub Actions 在 `xcode-27` 机器上完成全部步骤。
+
+```
+ledger/project.yml            # XcodeGen 工程定义（.xcodeproj 由 CI 生成，不进仓库）
+.github/workflows/ledger.yml  # 测试 → 模拟器截图 → 归档 → fakesign → 发 release
+```
+
+流水线步骤：
+
+1. `xcodegen generate` 生成 `QingZhang.xcodeproj`；
+2. `xcodebuild test` 在 iPhone 17 模拟器跑单元测试；
+3. 启动模拟器逐个 Tab 截图（含深色模式），随 IPA 一起发布到 release；
+4. `xcodebuild archive`（未签名、arm64）；
+5. Ubuntu job 用 `ldid -S` fakesign 并压成 `Payload/QingZhang.ipa`；
+6. 发布到 `qingzhang-nightly` release，失败时也会上传 `build.log` 方便排查。
+
+## 目录
+
+```
+ledger/
+  Sources/
+    App/            入口、Tab 容器、锁屏
+    Core/           模型、金额、汇总、存储、CSV、种子数据
+    Design/         主题、玻璃卡片、通用组件
+    Features/       明细 / 记一笔 / 统计 / 预算 / 设置
+  Tests/            金额解析、汇总、预算、CSV、落盘、编解码
+  Resources/        Asset Catalog（AppIcon / AccentColor）
+  tools/            图标生成、Swift 语法检查、IPA 校验
+```
+
+## 数据与隐私
+
+- 数据写在 App 沙盒 `Application Support/QingZhang/ledger.json`，原子写入；
+- 无网络权限、无第三方 SDK、无统计埋点；
+- 面容 ID 只走 `LocalAuthentication` 的本地校验，不上传任何东西；
+- 换机/重装前请在设置里导出 JSON 备份。
+
+## 已知限制
+
+- 单币种（¥），不做多账本、不做 iCloud 同步（免费签名用不了 CloudKit）；
+- 预算按月重复，不支持逐月单独设置；
+- 未上架 App Store，IPA 需要自行签名。

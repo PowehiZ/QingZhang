@@ -144,7 +144,7 @@ struct RecordsView: View {
                         ForEach(day.entries) { entry in
                             EntryRow(
                                 entry: entry,
-                                category: categoryLookup[entry.categoryID],
+                                category: entry.categoryID.flatMap { categoryLookup[$0] },
                                 account: accountLookup[entry.accountID],
                                 targetAccount: entry.targetAccountID.flatMap { accountLookup[$0] }
                             )
