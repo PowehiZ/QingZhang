@@ -44,17 +44,19 @@ struct RecordsView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(store.document.settings.bookName)
-                    .font(.display(22))
+                    .font(.display(21))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
 
             MonthSwitcher(month: $month)
 
@@ -65,21 +67,21 @@ struct RecordsView: View {
                 }
             } label: {
                 Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 14, weight: .bold))
-                    .frame(width: 36, height: 36)
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 34, height: 34)
                     .background(Color.primary.opacity(0.06), in: Circle())
                     .foregroundStyle(.primary)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
     }
 
     private var subtitle: String {
         if searchText.isEmpty {
-            return "本月 \(visibleEntries.count) 笔 · 数据只存本机"
+            return "\(visibleEntries.count) 笔 · 仅存本机"
         }
         return "找到 \(visibleEntries.count) 笔"
     }
@@ -171,6 +173,7 @@ struct RecordsView: View {
         .listSectionSpacing(10)
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
+        .contentMargins(.bottom, 92, for: .scrollContent)
     }
 
     private var addButton: some View {
@@ -369,8 +372,9 @@ struct EntryRow: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
+                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
         }
+        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
     }
 
     private var timeText: String {

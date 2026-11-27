@@ -52,14 +52,14 @@ struct QuickAddView: View {
                     kindPicker
 
                     ScrollView {
-                        VStack(spacing: 18) {
+                        VStack(spacing: 16) {
                             amountPanel
+                            metaPanel
                             if kind == .transfer {
                                 transferPanel
                             } else {
                                 categoryPanel
                             }
-                            metaPanel
                         }
                         .padding(.horizontal, 20)
                         .padding(.bottom, 6)
@@ -115,17 +115,16 @@ struct QuickAddView: View {
     }
 
     private var amountPanel: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Image(systemName: kind.symbolName)
-                    .font(.system(size: 9, weight: .bold))
-                Text(kind.title)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                Text("金额")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Text(date, format: .dateTime.month().day())
                     .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
             }
-            .foregroundStyle(.secondary)
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(store.document.settings.currencySymbol)
@@ -146,16 +145,16 @@ struct QuickAddView: View {
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel(text: "分类")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
                 ForEach(categories) { category in
                     Button {
                         categoryID = category.id
                     } label: {
                         let selected = categoryID == category.id
-                        VStack(spacing: 6) {
+                        VStack(spacing: 5) {
                             Text(category.emoji)
-                                .font(.system(size: 20))
-                                .frame(width: 50, height: 50)
+                                .font(.system(size: 19))
+                                .frame(width: 46, height: 46)
                                 .background(
                                     Circle()
                                         .fill(
@@ -241,7 +240,7 @@ struct QuickAddView: View {
             Spacer(minLength: 8)
             content()
         }
-        .padding(.vertical, 11)
+        .padding(.vertical, 9)
     }
 
     private func accountMenu(title: String, selection: Binding<UUID?>, excluded: UUID?) -> some View {
@@ -408,7 +407,7 @@ struct AmountKeypad: View {
             .buttonStyle(PressableKeyStyle())
             .disabled(!canSubmit)
         }
-        .frame(height: 226)
+        .frame(height: 208)
     }
 
     private func keyButton(_ key: String) -> some View {

@@ -37,6 +37,7 @@ struct BudgetView: View {
                 .padding(.bottom, 28)
             }
             .scrollIndicators(.hidden)
+            .contentMargins(.bottom, 92, for: .scrollContent)
         }
         .background(AppBackground())
         .sheet(item: $editorTarget) { target in

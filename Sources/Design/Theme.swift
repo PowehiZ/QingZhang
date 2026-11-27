@@ -65,19 +65,19 @@ struct AppBackground: View {
         ZStack {
             Color(uiColor: .systemGroupedBackground)
             RadialGradient(
-                colors: [Theme.accent.opacity(0.24), Theme.accent.opacity(0.0)],
+                colors: [Theme.accent.opacity(0.32), Theme.accent.opacity(0.0)],
                 center: UnitPoint(x: 0.05, y: -0.05),
                 startRadius: 8,
                 endRadius: 460
             )
             RadialGradient(
-                colors: [Theme.gold.opacity(0.16), Theme.gold.opacity(0.0)],
+                colors: [Theme.gold.opacity(0.20), Theme.gold.opacity(0.0)],
                 center: UnitPoint(x: 1.0, y: 0.08),
                 startRadius: 8,
                 endRadius: 340
             )
             RadialGradient(
-                colors: [Theme.sky.opacity(0.14), Theme.sky.opacity(0.0)],
+                colors: [Theme.sky.opacity(0.18), Theme.sky.opacity(0.0)],
                 center: UnitPoint(x: 0.5, y: 1.05),
                 startRadius: 8,
                 endRadius: 460
@@ -176,27 +176,27 @@ struct MonthSwitcher: View {
     }()
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             Button {
                 shift(-1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
             }
             .buttonStyle(.plain)
 
             Text(Self.formatter.string(from: month))
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .frame(minWidth: 96)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .frame(minWidth: 86)
                 .contentTransition(.numericText())
 
             Button {
                 shift(1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
             }
             .buttonStyle(.plain)
         }

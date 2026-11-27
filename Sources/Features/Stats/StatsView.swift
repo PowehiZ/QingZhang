@@ -24,7 +24,19 @@ struct StatsView: View {
     }
     private var dailyAverage: Int64 {
         guard totalAmount > 0 else { return 0 }
-        return totalAmount / 30
+        return totalAmount / Int64(max(1, daysElapsed))
+    }
+
+    private var daysElapsed: Int {
+        let calendar = Calendar.current
+        let now = Date()
+        if calendar.isDate(month, equalTo: now, toGranularity: .month) {
+            return max(1, calendar.component(.day, from: now))
+        }
+        if month < now {
+            return max(1, daily.count)
+        }
+        return 1
     }
     private var largest: Int64 {
         store.document.entries
@@ -46,6 +58,7 @@ struct StatsView: View {
                 .padding(.bottom, 28)
             }
             .scrollIndicators(.hidden)
+            .contentMargins(.bottom, 92, for: .scrollContent)
         }
         .background(AppBackground())
     }
