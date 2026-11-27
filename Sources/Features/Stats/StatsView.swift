@@ -178,7 +178,7 @@ struct StatsView: View {
                 ZStack {
                     Chart(totals) { item in
                         SectorMark(
-                            angle: .value("金额", item.yuan),
+                            angle: .value("金额", Double(item.minorUnits) / 100.0),
                             innerRadius: .ratio(0.68),
                             angularInset: 1.6
                         )
