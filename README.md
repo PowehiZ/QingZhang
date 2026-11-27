@@ -17,10 +17,21 @@
 | 记一笔 | 自带数字键盘、支出/收入/转账、分类九宫格、账户、日期时间、备注 |
 | 统计 | 本月收支总览、每日柱状趋势、分类环形占比与排行 |
 | 预算 | 每月总预算 + 分类预算，环形进度、超支标红 |
+| 外观 | 跟随系统 / 浅色 / 深色 三种模式，即时切换 |
+| 导入 | CSV 账单导入（微信、支付宝、本 App 导出格式），按商户/备注关键词自动匹配分类 |
+| 小组件 | 桌面小组件展示本月支出、结余与预算进度（需要 App Group 权限，见下文） |
 | 设置 | 账本名、分类管理、账户管理、面容 ID 锁、CSV 导出、JSON 备份/恢复、清空流水 |
 | 关于 | 版本指纹（版本 · build · commit run），对应 CI 构建记录 |
 
 金额一律以「分」为单位的 `Int64` 存储，避免浮点误差；所有汇总逻辑在 `LedgerMath` 里是纯函数，有单元测试覆盖。
+
+## 桌面小组件说明
+
+小组件（`QingZhangWidget.appex`）通过 App Group `group.com.powehiz.qingzhang` 读取 App 写出的月度摘要快照。
+
+- 用**付费开发者账号**签名并启用 App Groups 后，组件会显示本月支出、收入、结余和预算环；
+- 用**免费 Apple ID** 自签时，iOS 不授予 App Group，组件会退化成「打开 App 同步本月账目」的入口，App 内「设置 → 关于」也会显示「需要 App Group 权限」。
+
 
 ## 截图
 
@@ -74,11 +85,13 @@ project.yml                   # XcodeGen 工程定义（.xcodeproj 由 CI 生成
 ```
 Sources/
   App/            入口、Tab 容器、锁屏
-  Core/           模型、金额、汇总、存储、CSV、种子数据
+  Core/           模型、金额、汇总、存储、CSV、账单导入、种子数据
   Design/         主题、玻璃卡片、通用组件
   Features/       明细 / 记一笔 / 统计 / 预算 / 设置
-Tests/            金额解析、汇总、预算、CSV、落盘、编解码
-Resources/        Asset Catalog（AppIcon / AccentColor）
+Shared/           App 与小组件共用的金额格式化、App Group 快照
+Widget/           WidgetKit 桌面小组件
+Tests/            金额、汇总、预算、CSV、账单导入、落盘、编解码
+Resources/        Asset Catalog、entitlements
 tools/            图标生成、Swift 语法检查、IPA 校验
 ```
 
@@ -93,4 +106,5 @@ tools/            图标生成、Swift 语法检查、IPA 校验
 
 - 单币种（¥），不做多账本、不做 iCloud 同步（免费签名用不了 CloudKit）；
 - 预算按月重复，不支持逐月单独设置；
+- 桌面的数据型小组件依赖 App Group，免费自签下只显示入口；
 - 未上架 App Store，IPA 需要自行签名。

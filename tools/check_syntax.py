@@ -9,7 +9,7 @@ import tree_sitter_swift
 from tree_sitter import Language, Parser
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE_DIRS = [ROOT / "Sources", ROOT / "Tests"]
+SOURCE_DIRS = [ROOT / "Sources", ROOT / "Tests", ROOT / "Shared", ROOT / "Widget"]
 
 
 def make_parser() -> Parser:

@@ -1,6 +1,7 @@
 import Foundation
 
 /// 金额统一以「分」为最小单位存储，避免浮点误差。
+/// 同时被 App 与桌面小组件编译，两边展示保持一致。
 struct Money: Hashable, Codable, Sendable {
     var minorUnits: Int64
 
@@ -75,5 +76,38 @@ struct Money: Hashable, Codable, Sendable {
             cents = fractionValue
         }
         return whole * 100 + cents
+    }
+
+    /// 解析任意来源的金额文本（CSV 里可能带 ¥、￥、逗号、负号）。
+    static func parseFlexible(_ text: String) -> Int64? {
+        var cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleaned = cleaned.replacingOccurrences(of: "¥", with: "")
+        cleaned = cleaned.replacingOccurrences(of: "￥", with: "")
+        cleaned = cleaned.replacingOccurrences(of: "CNY", with: "", options: .caseInsensitive)
+        cleaned = cleaned.replacingOccurrences(of: ",", with: "")
+        cleaned = cleaned.replacingOccurrences(of: " ", with: "")
+        cleaned = cleaned.replacingOccurrences(of: "\u{00A0}", with: "")
+        guard !cleaned.isEmpty else { return nil }
+
+        let negative = cleaned.hasPrefix("-")
+        if negative { cleaned.removeFirst() }
+
+        let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return nil }
+
+        let integerPart = String(parts[0])
+        guard integerPart.count <= 9, integerPart.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        guard let whole = Int64(integerPart.isEmpty ? "0" : integerPart) else { return nil }
+
+        var cents: Int64 = 0
+        if parts.count == 2 {
+            var fraction = String(parts[1])
+            guard fraction.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+            if fraction.count > 2 { fraction = String(fraction.prefix(2)) }
+            let padded = fraction.padding(toLength: 2, withPad: "0", startingAt: 0)
+            cents = Int64(padded.isEmpty ? "0" : padded) ?? 0
+        }
+        let value = whole * 100 + cents
+        return negative ? -value : value
     }
 }

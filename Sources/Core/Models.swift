@@ -34,6 +34,30 @@ enum EntryKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var isBalanceKind: Bool { self != .transfer }
 }
 
+enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        }
+    }
+}
+
 struct LedgerCategory: Identifiable, Codable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
@@ -86,6 +110,41 @@ struct LedgerSettings: Codable, Hashable, Sendable {
     var currencySymbol: String = "¥"
     var enableBiometricLock: Bool = false
     var hapticsEnabled: Bool = true
+    var appearance: AppearanceMode = .system
+
+    init() {}
+
+    init(
+        bookName: String = "我的账本",
+        currencySymbol: String = "¥",
+        enableBiometricLock: Bool = false,
+        hapticsEnabled: Bool = true,
+        appearance: AppearanceMode = .system
+    ) {
+        self.bookName = bookName
+        self.currencySymbol = currencySymbol
+        self.enableBiometricLock = enableBiometricLock
+        self.hapticsEnabled = hapticsEnabled
+        self.appearance = appearance
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case bookName
+        case currencySymbol
+        case enableBiometricLock
+        case hapticsEnabled
+        case appearance
+    }
+
+    /// 兼容旧版本备份：缺字段时回落到默认值，避免整本账读不出来。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bookName = try container.decodeIfPresent(String.self, forKey: .bookName) ?? "我的账本"
+        currencySymbol = try container.decodeIfPresent(String.self, forKey: .currencySymbol) ?? "¥"
+        enableBiometricLock = try container.decodeIfPresent(Bool.self, forKey: .enableBiometricLock) ?? false
+        hapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
+        appearance = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? .system
+    }
 }
 
 struct LedgerDocument: Codable, Sendable {

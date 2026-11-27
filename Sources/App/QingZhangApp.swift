@@ -14,6 +14,7 @@ struct QingZhangApp: App {
             RootView()
                 .environment(store)
                 .tint(Theme.accent)
+                .preferredColorScheme(store.document.settings.appearance.colorScheme)
         }
     }
 }

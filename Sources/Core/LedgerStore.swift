@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 @MainActor
 @Observable
@@ -37,6 +38,8 @@ final class LedgerStore {
         } else {
             self.document = SeedData.document()
         }
+
+        syncWidgetSnapshot()
     }
 
     // MARK: - 存储
@@ -60,6 +63,34 @@ final class LedgerStore {
         } catch {
             storageWarning = "保存失败：\(error.localizedDescription)"
         }
+        syncWidgetSnapshot()
+    }
+
+    /// 把当月摘要写进 App Group，供桌面小组件展示。
+    private func syncWidgetSnapshot() {
+        guard !isDemo else { return }
+        let calendar = Calendar.current
+        let now = Date()
+        let interval = LedgerMath.monthInterval(for: now, calendar: calendar)
+        let summary = LedgerMath.summary(entries: document.entries, in: interval)
+        let todayStart = calendar.startOfDay(for: now)
+        let todayExpense = document.entries
+            .filter { $0.kind == .expense && $0.date >= todayStart }
+            .reduce(Int64(0)) { $0 + $1.amountMinor }
+        let totalBudget = document.budgets.first { $0.isTotal }?.amountMinor
+        let spent = LedgerMath.totalExpense(entries: document.entries, interval: interval)
+
+        let snapshot = WidgetSnapshot(
+            bookName: document.settings.bookName,
+            monthExpense: summary.expense,
+            monthIncome: summary.income,
+            todayExpense: todayExpense,
+            budgetLimit: totalBudget,
+            budgetSpent: spent,
+            updatedAt: now
+        )
+        WidgetBridge.write(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func reloadFromDisk() {
@@ -89,6 +120,15 @@ final class LedgerStore {
     func delete(entryID: UUID) {
         document.entries.removeAll { $0.id == entryID }
         persist()
+    }
+
+    /// 批量导入（CSV 账单），只落盘一次。
+    @discardableResult
+    func importEntries(_ newEntries: [LedgerEntry]) -> Int {
+        guard !newEntries.isEmpty else { return 0 }
+        document.entries.append(contentsOf: newEntries)
+        persist()
+        return newEntries.count
     }
 
     func entries(in interval: DateInterval) -> [LedgerEntry] {
@@ -208,6 +248,11 @@ final class LedgerStore {
 
     func setBiometricLock(_ enabled: Bool) {
         document.settings.enableBiometricLock = enabled
+        persist()
+    }
+
+    func setAppearance(_ mode: AppearanceMode) {
+        document.settings.appearance = mode
         persist()
     }
 

@@ -6,16 +6,31 @@ struct SettingsView: View {
 
     @State private var showCSV = false
     @State private var showBackup = false
-    @State private var showImport = false
+    @State private var importRequest: ImportRequest?
     @State private var showClearConfirm = false
     @State private var csvDocument: TextFileDocument?
     @State private var backupDocument: TextFileDocument?
     @State private var alertText = ""
     @State private var showAlert = false
 
+    private enum ImportRequest: String, Identifiable {
+        case backup
+        case csv
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .backup: return "从备份恢复"
+            case .csv: return "导入 CSV 账单"
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                appearanceSection
                 bookSection
                 organizeSection
                 securitySection
@@ -49,13 +64,15 @@ struct SettingsView: View {
                     present("导出失败：\(error.localizedDescription)")
                 }
             }
-            .fileImporter(isPresented: $showImport, allowedContentTypes: [.json]) { result in
-                switch result {
-                case .success(let url):
-                    importBackup(from: url)
-                case .failure(let error):
-                    present("导入失败：\(error.localizedDescription)")
+            .sheet(item: $importRequest) { request in
+                DocumentPicker { url in
+                    importRequest = nil
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        handleImport(url: url, request: request)
+                    }
                 }
+                .ignoresSafeArea()
             }
             .confirmationDialog(
                 "清空所有流水？",
@@ -75,6 +92,26 @@ struct SettingsView: View {
             } message: {
                 Text(alertText)
             }
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section {
+            Picker("外观", selection: Binding(
+                get: { store.document.settings.appearance },
+                set: { store.setAppearance($0) }
+            )) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+        } header: {
+            SectionLabel(text: "外观")
+        } footer: {
+            Text("「跟随系统」会随 iOS 的浅色/深色自动切换，也可以固定成其中一种。")
         }
     }
 
@@ -174,7 +211,18 @@ struct SettingsView: View {
             }
 
             Button {
-                showImport = true
+                importRequest = .csv
+            } label: {
+                SettingsRow(
+                    symbol: "square.and.arrow.down.on.square",
+                    colorHex: "#38BDF8",
+                    title: "导入 CSV 账单",
+                    detail: "微信 / 支付宝"
+                )
+            }
+
+            Button {
+                importRequest = .backup
             } label: {
                 SettingsRow(
                     symbol: "arrow.up.doc.fill",
@@ -229,6 +277,15 @@ struct SettingsView: View {
             }
 
             HStack {
+                Text("桌面小组件")
+                    .font(.system(size: 14))
+                Spacer()
+                Text(WidgetBridge.isContainerAvailable ? "数据共享已开启" : "需要 App Group 权限")
+                    .font(.system(size: 11))
+                    .foregroundStyle(WidgetBridge.isContainerAvailable ? Theme.accent : .secondary)
+            }
+
+            HStack {
                 Text("备份文件")
                     .font(.system(size: 14))
                 Spacer()
@@ -258,12 +315,18 @@ struct SettingsView: View {
         }
     }
 
-    private func importBackup(from url: URL) {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+    private func handleImport(url: URL, request: ImportRequest) {
+        switch request {
+        case .backup:
+            importBackup(from: url)
+        case .csv:
+            importCSV(from: url)
+        }
+    }
 
+    private func importBackup(from url: URL) {
         do {
-            let data = try Data(contentsOf: url)
+            let data = try TextFileReader.readData(url)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
             let document = try decoder.decode(LedgerDocument.self, from: data)
@@ -271,6 +334,21 @@ struct SettingsView: View {
             present("导入成功：\(document.entries.count) 笔记录，\(document.categories.count) 个分类。")
         } catch {
             present("导入失败：这不是有效的轻账备份文件。")
+        }
+    }
+
+    private func importCSV(from url: URL) {
+        do {
+            let text = try TextFileReader.read(url)
+            let result = BillImporter.parse(text: text, document: store.document)
+            let imported = store.importEntries(result.entries)
+            if imported == 0 {
+                present("没有导入任何记录。\n\(result.message)")
+            } else {
+                present("已导入 \(imported) 笔。\n\(result.message)")
+            }
+        } catch {
+            present("读取文件失败：\(error.localizedDescription)")
         }
     }
 
