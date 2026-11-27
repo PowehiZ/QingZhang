@@ -1,0 +1,345 @@
+name: Build 轻账 IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "Resources/**"
+      - "project.yml"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: qingzhang-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  SCHEME: QingZhang
+  BUNDLE_ID: com.powehiz.qingzhang
+  PROJECT_DIR: "."
+
+jobs:
+  build:
+    name: Test · Screenshot · Archive (iOS 27)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Report toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          sw_vers
+
+      - name: Generate Xcode project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          xcodebuild -list -project QingZhang.xcodeproj
+
+      - name: Unit tests
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set +e
+          xcodebuild test \
+            -project QingZhang.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -derivedDataPath build/DerivedData \
+            > test.log 2>&1
+          status=$?
+          echo "xcodebuild test exit=$status"
+          tail -n 80 test.log
+          if [ "$status" -ne 0 ]; then
+            grep -E "error:|Testing failed|Failing tests|\*\* TEST" test.log | head -8 | cut -c1-700 | sed 's/^/::error::/'
+          fi
+          exit "$status"
+
+      - name: Simulator screenshots
+        continue-on-error: true
+        timeout-minutes: 12
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Debug-iphonesimulator/$SCHEME.app"
+          test -d "$APP"
+          DEVICE="iPhone 17"
+
+          xcrun simctl boot "$DEVICE" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override \
+            --time "9:41" --batteryState charged --batteryLevel 100 \
+            --cellularBars 4 --wifiBars 3 --dataNetwork wifi
+          xcrun simctl ui "$DEVICE" appearance light
+          xcrun simctl install "$DEVICE" "$APP"
+
+          mkdir -p screens
+          capture() {
+            name="$1"; delay="$2"; shift 2
+            xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" >/dev/null 2>&1 || true
+            if ! xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE_ID" -demo "$@" >/dev/null; then
+              echo "::warning::launch failed for $name"
+              return 0
+            fi
+            sleep "$delay"
+            xcrun simctl io "$DEVICE" screenshot "screens/$name.png"
+            size=$(stat -f%z "screens/$name.png")
+            echo "$name -> $size bytes"
+            if [ "$size" -lt 250000 ]; then
+              echo "::warning::$name looks blank ($size bytes), retry once"
+              sleep 6
+              xcrun simctl io "$DEVICE" screenshot "screens/$name.png"
+              echo "$name -> $(stat -f%z "screens/$name.png") bytes (retry)"
+            fi
+          }
+
+          capture 01-records 8 -tab-records
+          capture 02-stats 12 -tab-stats
+          capture 03-budget 8 -tab-budget
+          capture 04-settings 12 -tab-settings
+          capture 05-add 12 -tab-records -show-add
+
+          xcrun simctl ui "$DEVICE" appearance dark
+          capture 06-dark 8 -tab-records
+
+          ls -lh screens
+
+      - name: Archive (unsigned)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set +e
+          xcodebuild archive \
+            -project QingZhang.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath build/QingZhang.xcarchive \
+            -derivedDataPath build/DerivedData \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO > archive.log 2>&1
+          status=$?
+          echo "xcodebuild archive exit=$status"
+          if [ "$status" -ne 0 ]; then
+            grep -E "error:" archive.log | head -8 | cut -c1-700 | sed 's/^/::error::/'
+            tail -n 5 archive.log | cut -c1-700 | sed 's/^/::error::/'
+          fi
+          exit "$status"
+
+      - name: Stamp build info
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          APP="build/QingZhang.xcarchive/Products/Applications/$SCHEME.app"
+          test -d "$APP"
+          STAMP="$(git rev-parse --short HEAD) run $GITHUB_RUN_NUMBER"
+          /usr/libexec/PlistBuddy -c "Delete :GitCommitInfo" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :GitCommitInfo string $STAMP" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :GitCommitInfo" "$APP/Info.plist"
+          lipo -archs "$APP/$SCHEME"
+          du -sh "$APP"
+
+      - name: Bundle logs
+        if: always()
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          {
+            echo "=== run $GITHUB_RUN_NUMBER @ $(git rev-parse --short HEAD) ==="
+            echo "=== xcodebuild -version ==="
+            xcodebuild -version 2>&1 || true
+            echo "=== test.log ==="
+            tail -n 400 test.log 2>/dev/null || echo "(no test.log)"
+            echo "=== archive.log ==="
+            tail -n 400 archive.log 2>/dev/null || echo "(no archive.log)"
+          } > build.log
+          wc -l build.log
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ env.PROJECT_DIR }}/screens
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcarchive
+          path: ${{ env.PROJECT_DIR }}/build/QingZhang.xcarchive
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: ${{ env.PROJECT_DIR }}/build.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      # 失败时也要能把日志捞出来看：直接传到 release，公开可读。
+      - name: Publish log on failure
+        if: failure()
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view qingzhang-nightly >/dev/null 2>&1 || gh release create qingzhang-nightly --title "轻账 nightly" --notes "build log" >/dev/null 2>&1 || true
+          gh release upload qingzhang-nightly build.log --clobber || true
+
+  package:
+    name: Package fakesigned IPA
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download archive
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: xcarchive
+          path: build
+
+      - name: Locate app
+        id: locate
+        run: |
+          set -eu
+          APP="$(find build -maxdepth 6 -type d -name "$SCHEME.app" 2>/dev/null | head -n 1 || true)"
+          if [ -z "$APP" ]; then
+            echo "::warning::没有找到 $SCHEME.app，跳过 IPA 打包"
+            echo "found=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "found=1" >> "$GITHUB_OUTPUT"
+          du -sh "$APP"
+
+      - name: Install ldid
+        if: steps.locate.outputs.found == '1'
+        run: |
+          set +e
+          URL="https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
+          curl -fsSL -o /tmp/ldid "$URL"
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            echo "::warning::ldid 下载失败 rc=$rc，跳过 fakesign"
+            exit 0
+          fi
+          chmod +x /tmp/ldid
+          sudo mv /tmp/ldid /usr/local/bin/ldid
+          ldid -h 2>&1 | head -2 || true
+
+      - name: Fakesign
+        if: steps.locate.outputs.found == '1'
+        run: |
+          set +e
+          APP="${{ steps.locate.outputs.app }}"
+          if ! command -v ldid >/dev/null 2>&1; then
+            echo "::warning::没有 ldid，输出未 fakesign 的 IPA"
+            exit 0
+          fi
+          ldid -S "$APP" 2>&1 || echo "::warning::fakesign 主程序失败"
+          echo done
+
+      - name: Zip into Payload
+        if: steps.locate.outputs.found == '1'
+        run: |
+          set -euo pipefail
+          APP="${{ steps.locate.outputs.app }}"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry "$SCHEME.ipa" Payload -x '._*' -x '.DS_Store' -x '__MACOSX*')
+          ls -lh out
+
+      - name: Upload IPA
+        if: steps.locate.outputs.found == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: out/${{ env.SCHEME }}.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to release
+    needs: [build, package]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ipa
+          path: out
+
+      - name: Download screenshots
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: screens
+          path: screens
+
+      - name: Download logs
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: logs
+          path: logs
+
+      - name: Publish to nightly release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set +e
+          ls -lh out screens logs 2>/dev/null
+          NOTES="轻账自动构建 · 未签名（fakesign）· commit ${GITHUB_SHA} · run ${GITHUB_RUN_NUMBER}"
+
+          if gh release view qingzhang-nightly >/dev/null 2>&1; then
+            gh release edit qingzhang-nightly --notes "$NOTES" >/dev/null 2>&1
+          else
+            gh release create qingzhang-nightly --title "轻账 nightly" --notes "$NOTES" >/dev/null 2>&1
+          fi
+
+          upload() {
+            file="$1"
+            [ -f "$file" ] || return 0
+            gh release upload qingzhang-nightly "$file" --clobber 2>&1 | head -3
+          }
+
+          upload "out/$SCHEME.ipa"
+          for img in screens/*.png; do
+            [ -f "$img" ] && upload "$img"
+          done
+          upload "logs/build.log"
+
+          echo "::notice::IPA 直链 ${{ github.server_url }}/${{ github.repository }}/releases/download/qingzhang-nightly/$SCHEME.ipa"
+          ls -1 out screens 2>/dev/null || true

@@ -5,6 +5,7 @@
 - 最低系统：iOS 26.0（iPhone）
 - 构建 SDK：iOS 27.1 / Xcode 27.1（GitHub Actions `xcode-27`）
 - 包名：`com.powehiz.qingzhang`
+- 仓库：https://github.com/PowehiZ/QingZhang
 
 ## 功能
 
@@ -25,11 +26,11 @@
 
 | 明细 | 统计 | 预算 |
 | --- | --- | --- |
-| ![明细](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/01-records.png) | ![统计](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/02-stats.png) | ![预算](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/03-budget.png) |
+| ![明细](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/01-records.png) | ![统计](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/02-stats.png) | ![预算](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/03-budget.png) |
 
 | 记一笔 | 设置 | 深色模式 |
 | --- | --- | --- |
-| ![记一笔](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/05-add.png) | ![设置](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/04-settings.png) | ![深色](https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/06-dark.png) |
+| ![记一笔](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/05-add.png) | ![设置](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/04-settings.png) | ![深色](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/06-dark.png) |
 
 ## 安装（免开发者账号）
 
@@ -37,23 +38,24 @@ CI 产出的是**未签名 IPA**，需要自己签一次名：
 
 1. Windows 上用 [Sideloadly](https://sideloadly.io/)，或 iPhone 上用 AltStore / SideStore；
 2. 登录任意免费 Apple ID，Sideloadly 会自动重签并安装；
-3. 免费证书 **7 天**过期，到期用同一个 IPA 重新装一次即可，数据不丢（数据存在 App 沙盒里，重签会覆盖安装）。
+3. 首次安装后到 **设置 → 通用 → VPN 与设备管理** 信任证书，并在 **设置 → 隐私与安全性 → 开发者模式** 打开开发者模式；
+4. 免费证书 **7 天**过期，到期用同一个 IPA 覆盖重装即可，数据不丢（数据存在 App 沙盒里）。
 
 下载地址（公开直链，不需要登录）：
 
 ```
-https://github.com/PowehiZ/OpenParsec-Personal-IPA/releases/download/qingzhang-nightly/QingZhang.ipa
+https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/QingZhang.ipa
 ```
 
 > TrollStore 不支持 iOS 27；想一年一签需要 $99 开发者证书。
 
 ## 构建
 
-不需要 Mac：推到 `ledger` 分支，GitHub Actions 在 `xcode-27` 机器上完成全部步骤。
+不需要 Mac：推到 `main` 分支，GitHub Actions 在 `xcode-27` 机器上完成全部步骤。
 
 ```
-ledger/project.yml            # XcodeGen 工程定义（.xcodeproj 由 CI 生成，不进仓库）
-.github/workflows/ledger.yml  # 测试 → 模拟器截图 → 归档 → fakesign → 发 release
+project.yml                   # XcodeGen 工程定义（.xcodeproj 由 CI 生成，不进仓库）
+.github/workflows/build.yml   # 测试 → 模拟器截图 → 归档 → fakesign → 发 release
 ```
 
 流水线步骤：
@@ -68,15 +70,14 @@ ledger/project.yml            # XcodeGen 工程定义（.xcodeproj 由 CI 生成
 ## 目录
 
 ```
-ledger/
-  Sources/
-    App/            入口、Tab 容器、锁屏
-    Core/           模型、金额、汇总、存储、CSV、种子数据
-    Design/         主题、玻璃卡片、通用组件
-    Features/       明细 / 记一笔 / 统计 / 预算 / 设置
-  Tests/            金额解析、汇总、预算、CSV、落盘、编解码
-  Resources/        Asset Catalog（AppIcon / AccentColor）
-  tools/            图标生成、Swift 语法检查、IPA 校验
+Sources/
+  App/            入口、Tab 容器、锁屏
+  Core/           模型、金额、汇总、存储、CSV、种子数据
+  Design/         主题、玻璃卡片、通用组件
+  Features/       明细 / 记一笔 / 统计 / 预算 / 设置
+Tests/            金额解析、汇总、预算、CSV、落盘、编解码
+Resources/        Asset Catalog（AppIcon / AccentColor）
+tools/            图标生成、Swift 语法检查、IPA 校验
 ```
 
 ## 数据与隐私
