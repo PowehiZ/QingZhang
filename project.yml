@@ -1,0 +1,91 @@
+name: QingZhang
+options:
+  bundleIdPrefix: com.powehiz
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: false
+  defaultConfig: Release
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_BITCODE: NO
+    SWIFT_EMIT_LOC_STRINGS: NO
+    CLANG_ENABLE_MODULES: YES
+    ALWAYS_SEARCH_USER_PATHS: NO
+
+targets:
+  QingZhang:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: QingZhang
+        PRODUCT_BUNDLE_IDENTIFIER: com.powehiz.qingzhang
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: 轻账
+        CFBundleName: QingZhang
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.finance
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Automatic
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSFaceIDUsageDescription: 使用面容 ID 解锁你的账本，数据始终只保存在本机。
+        ITSAppUsesNonExemptEncryption: false
+        UIApplicationSupportsIndirectInputEvents: true
+        UIRequiresFullScreen: false
+        CFBundleDevelopmentRegion: zh_CN
+
+  QingZhangTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: QingZhang
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.powehiz.qingzhang.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/QingZhang.app/QingZhang"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  QingZhang:
+    build:
+      targets:
+        QingZhang: all
+        QingZhangTests: [test]
+    run:
+      config: Debug
+      askForAppToLaunch: false
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - QingZhangTests
+    archive:
+      config: Release

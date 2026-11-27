@@ -1,0 +1,7 @@
+build/
+screens/
+DerivedData/
+*.xcodeproj/
+Resources/Info.plist
+*.log
+.DS_Store
