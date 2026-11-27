@@ -314,6 +314,10 @@ enum CSVParser {
         if source.hasPrefix("\u{FEFF}") {
             source.removeFirst()
         }
+        // Swift 会把 CRLF 当成一个 Character，必须先归一化，
+        // 否则微信/支付宝导出的 CRLF 账单不会按行切分。
+        source = source.replacingOccurrences(of: "\r\n", with: "\n")
+        source = source.replacingOccurrences(of: "\r", with: "\n")
 
         var rows: [[String]] = []
         var row: [String] = []
