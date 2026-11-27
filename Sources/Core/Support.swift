@@ -26,11 +26,12 @@ struct TextFileDocument: FileDocument {
 }
 
 enum BiometricGate {
-    static var isAvailable: Bool {
+    /// 只探测一次，避免每次 body 求值都创建 LAContext（模拟器上很慢）。
+    static let isAvailable: Bool = {
         let context = LAContext()
         var error: NSError?
         return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-    }
+    }()
 
     static func authenticate(reason: String = "解锁你的账本") async -> Bool {
         let context = LAContext()
