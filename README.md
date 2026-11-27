@@ -1,5 +1,7 @@
 # 轻账 · QingZhang
 
+[![Build 轻账 IPA](https://github.com/PowehiZ/QingZhang/actions/workflows/build.yml/badge.svg)](https://github.com/PowehiZ/QingZhang/actions/workflows/build.yml)
+
 一个只给自己用的 iOS 记账 App：**纯本地、零账号、零网络请求**，按 iOS 26/27 的液态玻璃质感设计。
 
 - 最低系统：iOS 26.0（iPhone）

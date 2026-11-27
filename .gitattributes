@@ -1,0 +1,7 @@
+# 统一换行符，避免 Windows 检出把 CI 脚本写成 CRLF
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.swift text eol=lf
+*.json text eol=lf
