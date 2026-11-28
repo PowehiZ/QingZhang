@@ -78,6 +78,24 @@ struct Money: Hashable, Codable, Sendable {
         return whole * 100 + cents
     }
 
+    /// 日历、小组件里用的紧凑金额：45、17.8、1.2k、3.4万。
+    static func compact(_ minorUnits: Int64) -> String {
+        let value = Double(minorUnits) / 100
+        let magnitude = abs(value)
+        let sign = value < 0 ? "-" : ""
+
+        if magnitude >= 10_000 {
+            return sign + String(format: "%.1f万", magnitude / 10_000)
+        }
+        if magnitude >= 1_000 {
+            return sign + String(format: "%.1fk", magnitude / 1_000)
+        }
+        if magnitude.rounded() == magnitude {
+            return sign + String(format: "%.0f", magnitude)
+        }
+        return sign + String(format: "%.1f", magnitude)
+    }
+
     /// 解析任意来源的金额文本（CSV 里可能带 ¥、￥、逗号、负号）。
     static func parseFlexible(_ text: String) -> Int64? {
         var cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)

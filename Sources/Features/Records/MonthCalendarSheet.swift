@@ -48,6 +48,8 @@ struct MonthCalendarSheet: View {
 
             daysGrid
 
+            legend
+
             if allowsDaySelection {
                 Button {
                     onPick(displayedMonth, false)
@@ -70,7 +72,7 @@ struct MonthCalendarSheet: View {
         .padding(.top, 18)
         .padding(.bottom, 10)
         .background(AppBackground())
-        .presentationDetents([.height(allowsDaySelection ? 580 : 540)])
+        .presentationDetents([.height(allowsDaySelection ? 620 : 580)])
         .presentationDragIndicator(.visible)
     }
 
@@ -116,34 +118,34 @@ struct MonthCalendarSheet: View {
     }
 
     private var daysGrid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
+        let totalsMap = dayTotals
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
             ForEach(0..<cells.count, id: \.self) { index in
                 if let day = cells[index] {
-                    dayCell(day)
+                    dayCell(day, totals: totalsMap[Calendar.current.startOfDay(for: day)])
                 } else {
                     Color.clear
-                        .frame(height: 46)
+                        .frame(height: 54)
                 }
             }
         }
     }
 
-    private func dayCell(_ day: Date) -> some View {
+    private func dayCell(_ day: Date, totals: DayTotal?) -> some View {
         let calendar = Calendar.current
         let dayNumber = calendar.component(.day, from: day)
         let isSelected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let isToday = calendar.isDateInToday(day)
-        let hasEntries = entryDays.contains(calendar.startOfDay(for: day))
 
         return Button {
             onPick(day, allowsDaySelection)
             dismiss()
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Text("\(dayNumber)")
                     .font(.system(size: 15, weight: isSelected ? .bold : .regular, design: .rounded))
                     .foregroundStyle(isSelected ? Color.white : Color.primary)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .background {
                         if isSelected {
                             Circle().fill(Theme.accent)
@@ -152,15 +154,35 @@ struct MonthCalendarSheet: View {
                         }
                     }
 
-                Circle()
-                    .fill(hasEntries ? Theme.accent : Color.clear)
-                    .frame(width: 4, height: 4)
+                amounts(totals)
+                    .frame(height: 20)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: 54)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func amounts(_ totals: DayTotal?) -> some View {
+        if let totals, !totals.isEmpty {
+            VStack(spacing: 0) {
+                if totals.expense > 0 {
+                    Text("-" + Money.compact(totals.expense))
+                        .foregroundStyle(Theme.expense)
+                }
+                if totals.income > 0 {
+                    Text("+" + Money.compact(totals.income))
+                        .foregroundStyle(Theme.accentDeep)
+                }
+            }
+            .font(.system(size: 8, weight: .semibold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        } else {
+            Color.clear
+        }
     }
 
     private var cells: [Date?] {
@@ -179,9 +201,49 @@ struct MonthCalendarSheet: View {
         return result
     }
 
-    private var entryDays: Set<Date> {
+    private var dayTotals: [Date: DayTotal] {
         let calendar = Calendar.current
-        return Set(store.document.entries.map { calendar.startOfDay(for: $0.date) })
+        var totals: [Date: DayTotal] = [:]
+        for entry in store.document.entries {
+            guard entry.kind != .transfer else { continue }
+            let day = calendar.startOfDay(for: entry.date)
+            var total = totals[day] ?? DayTotal()
+            if entry.kind == .expense {
+                total.expense += entry.amountMinor
+            } else {
+                total.income += entry.amountMinor
+            }
+            totals[day] = total
+        }
+        return totals
+    }
+
+    private var legend: some View {
+        HStack(spacing: 16) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Theme.expense)
+                    .frame(width: 6, height: 6)
+                Text("支出")
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Theme.accentDeep)
+                    .frame(width: 6, height: 6)
+                Text("收入")
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private struct DayTotal {
+        var expense: Int64 = 0
+        var income: Int64 = 0
+        var isEmpty: Bool { expense == 0 && income == 0 }
     }
 
     private func shiftMonth(_ value: Int) {
