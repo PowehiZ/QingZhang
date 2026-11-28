@@ -45,6 +45,10 @@
 | --- | --- | --- |
 | ![记一笔](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/05-add.png) | ![设置](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/04-settings.png) | ![深色](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/06-dark.png) |
 
+点月份弹出的日历，可以直接跳月或选某一天：
+
+![日历](https://github.com/PowehiZ/QingZhang/releases/download/qingzhang-nightly/07-calendar.png)
+
 ## 安装（免开发者账号）
 
 CI 产出的是**未签名 IPA**，需要自己签一次名：
