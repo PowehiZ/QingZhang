@@ -116,6 +116,7 @@ jobs:
           capture 03-budget 8 -tab-budget
           capture 04-settings 12 -tab-settings
           capture 05-add 12 -tab-records -show-add
+          capture 07-calendar 12 -tab-records -show-calendar
 
           xcrun simctl ui "$DEVICE" appearance dark
           capture 06-dark 8 -tab-records

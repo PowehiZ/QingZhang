@@ -91,6 +91,17 @@ final class LedgerMathTests: XCTestCase {
         XCTAssertEqual(interval.end, date(2026, 12, 1, 0))
     }
 
+    func testDayIntervalBoundaries() {
+        let interval = LedgerMath.dayInterval(for: date(2026, 11, 15, 13), calendar: calendar)
+        XCTAssertEqual(interval.start, date(2026, 11, 15, 0))
+        XCTAssertEqual(interval.end, date(2026, 11, 16, 0))
+
+        let inside = makeEntry(kind: .expense, amount: 100, date: date(2026, 11, 15, 23))
+        let outside = makeEntry(kind: .expense, amount: 200, date: date(2026, 11, 16, 0))
+        XCTAssertTrue(LedgerMath.contains(interval, inside.date))
+        XCTAssertFalse(LedgerMath.contains(interval, outside.date))
+    }
+
     func testSummaryExcludesTransfers() {
         let entries = [
             makeEntry(kind: .expense, amount: 1000, date: date(2026, 11, 2)),

@@ -16,14 +16,14 @@ struct QuickAddView: View {
     @State private var note: String
     @State private var didPrepare = false
 
-    init(existing: LedgerEntry? = nil) {
+    init(existing: LedgerEntry? = nil, defaultDate: Date = Date()) {
         self.existing = existing
         _kind = State(initialValue: existing?.kind ?? .expense)
         _amountText = State(initialValue: existing.map { Money.plainInput($0.amountMinor) } ?? "")
         _categoryID = State(initialValue: existing?.categoryID)
         _accountID = State(initialValue: existing?.accountID)
         _targetAccountID = State(initialValue: existing?.targetAccountID)
-        _date = State(initialValue: existing?.date ?? Date())
+        _date = State(initialValue: existing?.date ?? defaultDate)
         _note = State(initialValue: existing?.note ?? "")
     }
 

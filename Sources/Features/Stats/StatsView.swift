@@ -5,6 +5,7 @@ struct StatsView: View {
     @Environment(LedgerStore.self) private var store
     @State private var month = Date()
     @State private var kind: EntryKind = .expense
+    @State private var showCalendar = false
 
     private var interval: DateInterval { LedgerMath.monthInterval(for: month) }
     private var totals: [CategoryTotal] {
@@ -61,6 +62,11 @@ struct StatsView: View {
             .contentMargins(.bottom, 92, for: .scrollContent)
         }
         .background(AppBackground())
+        .sheet(isPresented: $showCalendar) {
+            MonthCalendarSheet(initialMonth: month, selectedDay: nil, allowsDaySelection: false) { date, _ in
+                month = LedgerMath.monthInterval(for: date).start
+            }
+        }
     }
 
     private var header: some View {
@@ -68,7 +74,7 @@ struct StatsView: View {
             Text("统计")
                 .font(.display(26))
             Spacer()
-            MonthSwitcher(month: $month)
+            MonthSwitcher(month: $month, onTapTitle: { showCalendar = true })
         }
         .padding(.horizontal, 20)
         .padding(.top, 6)

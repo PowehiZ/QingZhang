@@ -46,6 +46,12 @@ enum LedgerMath {
         return DateInterval(start: start, duration: 24 * 60 * 60)
     }
 
+    static func dayInterval(for date: Date, calendar: Calendar = .current) -> DateInterval {
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 60 * 60)
+        return DateInterval(start: start, end: end)
+    }
+
     static func summary(entries: [LedgerEntry], in interval: DateInterval) -> (expense: Int64, income: Int64) {
         var expense: Int64 = 0
         var income: Int64 = 0

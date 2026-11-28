@@ -140,6 +140,7 @@ struct ProgressBarView: View {
 struct MonthSwitcher: View {
     @Binding var month: Date
     var tint: Color = .primary
+    var onTapTitle: (() -> Void)? = nil
 
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -159,10 +160,14 @@ struct MonthSwitcher: View {
             }
             .buttonStyle(.plain)
 
-            Text(Self.formatter.string(from: month))
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .frame(minWidth: 86)
-                .contentTransition(.numericText())
+            if let onTapTitle {
+                Button(action: onTapTitle) {
+                    titleLabel
+                }
+                .buttonStyle(.plain)
+            } else {
+                titleLabel
+            }
 
             Button {
                 shift(1)
@@ -175,6 +180,20 @@ struct MonthSwitcher: View {
         }
         .foregroundStyle(tint)
         .background(Color.primary.opacity(0.06), in: Capsule())
+    }
+
+    private var titleLabel: some View {
+        HStack(spacing: 4) {
+            Text(Self.formatter.string(from: month))
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .contentTransition(.numericText())
+            if onTapTitle != nil {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minWidth: 86)
     }
 
     private func shift(_ value: Int) {

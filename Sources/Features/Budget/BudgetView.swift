@@ -3,6 +3,7 @@ import SwiftUI
 struct BudgetView: View {
     @Environment(LedgerStore.self) private var store
     @State private var month = Date()
+    @State private var showCalendar = false
     @State private var editorTarget: BudgetEditorTarget?
 
     private var interval: DateInterval { LedgerMath.monthInterval(for: month) }
@@ -43,6 +44,11 @@ struct BudgetView: View {
         .sheet(item: $editorTarget) { target in
             BudgetEditorView(existing: target.budget)
         }
+        .sheet(isPresented: $showCalendar) {
+            MonthCalendarSheet(initialMonth: month, selectedDay: nil, allowsDaySelection: false) { date, _ in
+                month = LedgerMath.monthInterval(for: date).start
+            }
+        }
     }
 
     private var header: some View {
@@ -50,7 +56,7 @@ struct BudgetView: View {
             Text("预算")
                 .font(.display(26))
             Spacer()
-            MonthSwitcher(month: $month)
+            MonthSwitcher(month: $month, onTapTitle: { showCalendar = true })
             Button {
                 editorTarget = BudgetEditorTarget(budget: nil)
             } label: {

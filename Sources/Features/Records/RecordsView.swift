@@ -3,12 +3,33 @@ import SwiftUI
 struct RecordsView: View {
     @Environment(LedgerStore.self) private var store
     @State private var month = Date()
+    @State private var selectedDay: Date?
+    @State private var showCalendar = false
     @State private var searchText = ""
     @State private var showSearch = false
     @State private var showAdd = false
     @State private var editingEntry: LedgerEntry?
 
-    private var interval: DateInterval { LedgerMath.monthInterval(for: month) }
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月"
+        return formatter
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+
+    private var interval: DateInterval {
+        if let selectedDay {
+            return LedgerMath.dayInterval(for: selectedDay)
+        }
+        return LedgerMath.monthInterval(for: month)
+    }
     private var visibleEntries: [LedgerEntry] { store.search(searchText, in: interval) }
     private var days: [EntryDay] { LedgerMath.groupsByDay(entries: visibleEntries, in: interval) }
     private var summary: (expense: Int64, income: Int64) { LedgerMath.summary(entries: visibleEntries, in: interval) }
@@ -31,15 +52,37 @@ struct RecordsView: View {
         .background(AppBackground())
         .overlay(alignment: .bottomTrailing) { addButton }
         .sheet(isPresented: $showAdd) {
-            QuickAddView()
+            QuickAddView(defaultDate: selectedDay ?? Date())
         }
         .sheet(item: $editingEntry) { entry in
             QuickAddView(existing: entry)
         }
+        .sheet(isPresented: $showCalendar) {
+            MonthCalendarSheet(
+                initialMonth: selectedDay ?? month,
+                selectedDay: selectedDay,
+                allowsDaySelection: true
+            ) { date, isDay in
+                let calendar = Calendar.current
+                if isDay {
+                    month = date
+                    selectedDay = calendar.startOfDay(for: date)
+                } else {
+                    month = LedgerMath.monthInterval(for: date, calendar: calendar).start
+                    selectedDay = nil
+                }
+            }
+        }
         .task {
-            guard ProcessInfo.processInfo.arguments.contains("-show-add") else { return }
+            let arguments = ProcessInfo.processInfo.arguments
+            guard arguments.contains("-show-add") || arguments.contains("-show-calendar") else { return }
             try? await Task.sleep(nanoseconds: 600_000_000)
-            showAdd = true
+            if arguments.contains("-show-add") {
+                showAdd = true
+            }
+            if arguments.contains("-show-calendar") {
+                showCalendar = true
+            }
         }
     }
 
@@ -58,7 +101,7 @@ struct RecordsView: View {
 
             Spacer(minLength: 0)
 
-            MonthSwitcher(month: $month)
+            periodSwitcher
 
             Button {
                 withAnimation(.snappy(duration: 0.22)) {
@@ -81,9 +124,84 @@ struct RecordsView: View {
 
     private var subtitle: String {
         if searchText.isEmpty {
-            return "\(visibleEntries.count) 笔 · 仅存本机"
+            let period = selectedDay == nil ? "本月" : "当天"
+            return "\(period) \(visibleEntries.count) 笔 · 仅存本机"
         }
         return "找到 \(visibleEntries.count) 笔"
+    }
+
+    private var periodTitle: String {
+        if let selectedDay {
+            return Self.dayFormatter.string(from: selectedDay)
+        }
+        return Self.monthFormatter.string(from: month)
+    }
+
+    private var periodSwitcher: some View {
+        HStack(spacing: 0) {
+            Button {
+                shiftPeriod(-1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showCalendar = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(periodTitle)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(minWidth: 84)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                shiftPeriod(1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.primary)
+        .background(Color.primary.opacity(0.06), in: Capsule())
+        .accessibilityLabel("选择月份或日期")
+    }
+
+    private func shiftPeriod(_ value: Int) {
+        let calendar = Calendar.current
+        if let selectedDay {
+            guard let next = calendar.date(byAdding: .day, value: value, to: selectedDay) else { return }
+            withAnimation(.snappy(duration: 0.22)) {
+                self.selectedDay = calendar.startOfDay(for: next)
+                month = next
+            }
+        } else {
+            guard let next = calendar.date(byAdding: .month, value: value, to: month) else { return }
+            withAnimation(.snappy(duration: 0.22)) {
+                month = next
+            }
+        }
+    }
+
+    private var emptyTitle: String {
+        if !searchText.isEmpty { return "没有找到匹配的记录" }
+        return selectedDay == nil ? "这个月还没有记录" : "这一天还没有记录"
+    }
+
+    private var emptyMessage: String {
+        if !searchText.isEmpty { return "换个关键词试试，或者清空搜索。" }
+        return selectedDay == nil ? "记下第一笔，三秒钟的事。" : "换个日期看看，或者补记一笔。"
     }
 
     private var searchField: some View {
@@ -121,7 +239,14 @@ struct RecordsView: View {
                 MonthSummaryCard(
                     expense: summary.expense,
                     income: summary.income,
-                    count: visibleEntries.count
+                    count: visibleEntries.count,
+                    periodTitle: selectedDay == nil ? "本月支出" : "当天支出",
+                    isDayView: selectedDay != nil,
+                    onShowMonth: {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            selectedDay = nil
+                        }
+                    }
                 )
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
@@ -132,8 +257,8 @@ struct RecordsView: View {
                 Section {
                     EmptyStateView(
                         symbol: "square.and.pencil",
-                        title: searchText.isEmpty ? "这个月还没有记录" : "没有找到匹配的记录",
-                        message: searchText.isEmpty ? "记下第一笔，三秒钟的事。" : "换个关键词试试，或者清空搜索。",
+                        title: emptyTitle,
+                        message: emptyMessage,
                         actionTitle: searchText.isEmpty ? "记一笔" : nil,
                         action: searchText.isEmpty ? { showAdd = true } : nil
                     )
@@ -208,15 +333,29 @@ struct MonthSummaryCard: View {
     let expense: Int64
     let income: Int64
     let count: Int
+    var periodTitle: String = "本月支出"
+    var isDayView: Bool = false
+    var onShowMonth: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 10, weight: .bold))
-                Text("本月支出")
+                Text(periodTitle)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                 Spacer()
+                if isDayView, let onShowMonth {
+                    Button("整月") {
+                        onShowMonth()
+                    }
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.white.opacity(0.18), in: Capsule())
+                    .buttonStyle(.plain)
+                }
                 Text("\(count) 笔")
                     .font(.system(size: 11, weight: .medium, design: .rounded))
             }
